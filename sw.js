@@ -1,4 +1,4 @@
-const CACHE = 'edutest-v214';
+const CACHE = 'edutest-v215';
 const IMG_CACHE = 'edutest-img-v1';
 const FILES = ['./', './index.html'];
 
