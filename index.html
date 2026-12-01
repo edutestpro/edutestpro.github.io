@@ -1168,7 +1168,7 @@ var INIT_META = [{"topic": "Guruhlash qonuni", "questionsToAsk": 20}, {"topic": 
 
 var SK = 'edutest_v3';
 // APP_VER sw.js dagi CACHE bilan bir xil bo'lishi SHART (sw versiyasini oshirganda buni ham oshiring)
-var APP_VER = 'edutest-v215';
+var APP_VER = 'edutest-v216';
 (function(){
   try{
     if('serviceWorker' in navigator && navigator.serviceWorker.controller) return; // SW bor - o'zining yangilanish banneri ishlaydi
@@ -8679,6 +8679,7 @@ async function onGoogleCredential(resp){
     var r=await fetch(DB_SERVER+'/auth/google',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({credential:resp.credential, role:(typeof authRole!=='undefined'&&authRole)?authRole:''})});
     var j={}; try{ j=await r.json(); }catch(e){}
     if(!r.ok){ err(j.error==='not_approved'?"Hisobingiz hali admin tomonidan tasdiqlanmagan.":(j.error||'Kirib bo\'lmadi')); return; }
+    if(j.accounts&&j.accounts.length){ document.getElementById('auth-err').innerHTML=''; _accChooser(j.accounts,'Bu email bir nechta hisobga ulangan.'); return; }
     _authToken=j.token;
     try{ await syncFromCloud(); }catch(e){}
     var u=(getDB().users||[]).find(function(x){return x.id===j.id;});
@@ -9036,7 +9037,7 @@ function tgCodeForm(){
   var box=document.querySelector('#fp-ov .tour-modal');
   var lu=document.getElementById('li-u');
   box.innerHTML='<h3 style="margin:0 0 6px">&#x1F522; Kod orqali kirish</h3>'+
-    '<div class="fg"><label>Login</label><input type="text" id="tgc-login" autocomplete="username" value="'+_cEsc((lu&&lu.value.trim())||'')+'"></div>'+
+    '<div class="fg"><label>Login, telefon raqam yoki email</label><input type="text" id="tgc-login" autocomplete="username" value="'+_cEsc((lu&&lu.value.trim())||'')+'"></div>'+
     '<button type="button" class="btn bpu" style="width:100%" id="tgc-send" onclick="tgCodeSend()">Telegram\'ga kod yuborish</button>'+
     '<div id="tgc-row" style="display:none;margin-top:10px"><div class="fg"><label>Telegram\'ga kelgan kod</label><input type="text" id="tgc-code" inputmode="numeric" maxlength="6" placeholder="6 xonali kod" onkeydown="if(event.key===\'Enter\')tgCodeLogin()"></div>'+
     '<button type="button" class="btn bpu" style="width:100%" onclick="tgCodeLogin()">Kirish</button></div>'+
@@ -9045,7 +9046,7 @@ function tgCodeForm(){
   var li=document.getElementById('tgc-login'); if(li&&!li.value) li.focus();
 }
 async function tgCodeSend(){
-  var login=document.getElementById('tgc-login').value.trim(); if(!login){ _fpMsg('Loginni kiriting'); return; }
+  var login=document.getElementById('tgc-login').value.trim(); if(!login){ _fpMsg('Login, telefon raqam yoki emailni kiriting'); return; }
   var b=document.getElementById('tgc-send'); b.disabled=true; _fpMsg('⏳ Yuborilmoqda...',true);
   try{ var r=await fetch(DB_SERVER+'/auth/tg_code_start',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({login:login})}); var j={}; try{ j=await r.json(); }catch(e){}
     if(!r.ok) throw new Error(j.error||('HTTP '+r.status));
@@ -9060,6 +9061,7 @@ async function tgCodeLogin(){
   try{ var r=await fetch(DB_SERVER+'/auth/tg_code_login',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({login:login,code:code})}); var j={}; try{ j=await r.json(); }catch(e){}
     if(r.status===403&&j.error==='not_approved') throw new Error('Hisobingiz hali admin tomonidan tasdiqlanmagan');
     if(!r.ok) throw new Error(j.error||('HTTP '+r.status));
+    if(j.accounts&&j.accounts.length){ _accChooser(j.accounts,'Bu raqam/email bir nechta hisobga ulangan.'); return; }
     _fpMsg('✅ Kirilmoqda...',true); _tgaEnter({token:j.token,id:j.id});
   }catch(e){ _fpMsg('❌ '+e.message); }
 }
@@ -9081,6 +9083,15 @@ async function _tgaFromUrl(){
   }catch(e){}
 }
 document.addEventListener('DOMContentLoaded',function(){ setTimeout(_tgaFromUrl,300); });
+// 2026-12-01: bitta email/raqam/Telegram'ga bir nechta hisob -> tanlash
+function _accChooser(accs,why){
+  var _ov=document.getElementById('fp-ov'); if(!_ov||_ov.style.display==='none') openForgot();
+  _tga.accs=accs;
+  var box=document.querySelector('#fp-ov .tour-modal');
+  box.innerHTML='<h3 style="margin:0 0 6px">Qaysi hisobga kirasiz?</h3><p class="ts tm" style="margin:0 0 12px">'+_cEsc(why||'Bir nechta hisob topildi.')+'</p>'+
+    accs.map(function(a,i){ return '<button type="button" class="btn bg" style="width:100%;margin-bottom:8px;text-align:left" onclick="_tgaEnter(_tga.accs['+i+'])"><b>'+_cEsc(a.name||a.login)+'</b> <span class="tm">('+_cEsc(a.login)+' · '+({student:"o'quvchi",teacher:'ustoz',admin:'admin'}[a.role]||a.role)+')</span></button>'; }).join('')+
+    '<div id="fp-msg" class="ts" style="min-height:18px"></div><button type="button" class="btn bg" onclick="closeForgot()">Bekor qilish</button>';
+}
 async function _tgaEnter(a){
   _authToken=a.token;
   try{ await syncFromCloud(); }catch(e){}
