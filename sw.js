@@ -1,4 +1,4 @@
-const CACHE = 'edutest-v216';
+const CACHE = 'edutest-v217';
 const IMG_CACHE = 'edutest-img-v1';
 const FILES = ['./', './index.html'];
 
@@ -108,8 +108,11 @@ self.addEventListener('fetch', function(e) {
 
   // Network-first strategiya: avval internetdan olish, bo'lmasa keshdan.
   // index.html uchun har doim yangi versiyani tekshiramiz.
+  // 2026-12-17: sahifaning o'zi (index.html) HTTP keshdan EMAS, har safar serverdan tekshiriladi —
+  // aks holda eski sahifa yangi service worker bilan ochilib, yangilanish banneri qayta-qayta chiqardi
+  var _req = (e.request.mode === 'navigate') ? new Request(e.request, { cache: 'no-cache' }) : e.request;
   e.respondWith(
-    fetch(e.request).then(function(res) {
+    fetch(_req).then(function(res) {
       if (res && res.status === 200) {
         var clone = res.clone();
         caches.open(CACHE).then(function(cache){ cache.put(e.request, clone); });

@@ -1168,7 +1168,7 @@ var INIT_META = [{"topic": "Guruhlash qonuni", "questionsToAsk": 20}, {"topic": 
 
 var SK = 'edutest_v3';
 // APP_VER sw.js dagi CACHE bilan bir xil bo'lishi SHART (sw versiyasini oshirganda buni ham oshiring)
-var APP_VER = 'edutest-v216';
+var APP_VER = 'edutest-v217';
 (function(){
   try{
     if('serviceWorker' in navigator && navigator.serviceWorker.controller) return; // SW bor - o'zining yangilanish banneri ishlaydi
@@ -7175,7 +7175,7 @@ function installApp(){
 }
 if('serviceWorker' in navigator){
   var _swSessionStarted = false;
-  function _showUpdateBanner(newSW){
+  function _showUpdateBanner(newSW, srvVer){
     var banner = document.createElement('div');
     banner.id = 'sw-update-banner';
     banner.innerHTML =
@@ -7202,6 +7202,7 @@ if('serviceWorker' in navigator){
         alert("Import davom etmoqda — import tugagach yangilash taklif qilinadi."); return; }
       // banner ko'rsatgan service worker orada yangisi bilan
       window._swUserReload=true;
+      try{ if(srvVer) sessionStorage.setItem('et_sw_clicked', srvVer); }catch(e){}
       var _done=false;
       function _go(){ if(_done) return; _done=true; try{ var u=new URL(location.href); u.searchParams.set('v',String(Date.now())); location.replace(u.toString()); }catch(e){ location.reload(); } }
       try{
@@ -7216,6 +7217,20 @@ if('serviceWorker' in navigator){
     };
   }
   window._swShowBanner=_showUpdateBanner;
+  // 2026-12-17: banner faqat haqiqiy yangi versiyada (avval har safar chiqib, "Yangilash" dan keyin ham qaytardi)
+  function _swVerNum(v){ var m=String(v||'').match(/v(\d+)$/); return m?parseInt(m[1],10):0; }
+  function _swMaybeBanner(newSW){
+    fetch('sw.js?vc='+Date.now(),{cache:'no-store'}).then(function(r){ return r.ok?r.text():''; }).then(function(t){
+      var m=t&&t.match(/const CACHE = '([^']+)'/), srv=m?m[1]:'';
+      var seen=''; try{ seen=sessionStorage.getItem('et_sw_clicked')||''; }catch(e){}
+      if(!srv||_swVerNum(srv)<=_swVerNum(APP_VER)||seen===srv){
+        // yangi versiya yo'q (yoki shu versiya uchun allaqachon bosilgan) — ko'rsatmaymiz, jimgina faollashtiramiz
+        try{ newSW.postMessage({type:'SKIP_WAITING'}); }catch(e){}
+        return;
+      }
+      if(!document.getElementById('sw-update-banner')) _showUpdateBanner(newSW, srv);
+    }).catch(function(){});
+  }
   if(false){
   }
   navigator.serviceWorker.register('sw.js').then(function(reg){
@@ -7229,7 +7244,7 @@ if('serviceWorker' in navigator){
       if(!newSW) return;
       newSW.addEventListener('statechange', function(){
         if(newSW.state === 'installed' && navigator.serviceWorker.controller && _swSessionStarted){
-          _showUpdateBanner(newSW);
+          _swMaybeBanner(newSW);
         }
         // Yangi SW o'rnatildi va hech qanday eski SW yo'q (birinchi marta)
         if(newSW.state === 'installed' && !navigator.serviceWorker.controller){
